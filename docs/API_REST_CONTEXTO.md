@@ -143,3 +143,54 @@ git switch -c Api<Recurso><TuNombre> origin/api-rest      # ej: ApiPlatosJoaquin
 - [ ] GET combinando los 3+ filtros devuelve lo esperado; un rango invertido → `400`; sin resultados → `200 []`.
 - [ ] Ningún archivo compartido modificado.
 - [ ] Fila del README completa con el link al PR.
+
+---
+
+## 9. Notas por recurso: Pedidos
+
+### POST `/api/unidades/{unidadId}/pedidos`
+
+- **No reutilices `CrearPedidoDTO` como entrada de la API.** No tiene validaciones y `PedidoService.crearPedido` **ignora en silencio** los ítems con `platoId` nulo o `cantidad <= 0`. Eso es a propósito para el formulario web, que manda filas vacías. **No lo cambies.** Creá en `dtos.api`:
+  ```java
+  public record ItemPedidoApiDTO(
+          @NotNull(message = "El plato es obligatorio") Long platoId,
+          @NotNull(message = "La cantidad es obligatoria") @Positive(message = "La cantidad debe ser mayor a 0") Integer cantidad) {}
+
+  public record CrearPedidoApiDTO(
+          @NotEmpty(message = "El pedido debe tener al menos un plato") List<@Valid ItemPedidoApiDTO> items) {}
+  ```
+  En el service, convertilo a `CrearPedidoDTO` y llamá a `crearPedido(dto, unidad)` para reutilizar la lógica del Hito 2. No la dupliques.
+- **Las reglas de negocio ya están en el dominio** (`Pedido.nuevo` y `Pedido.agregarDetalle`) y salen solas como 400: unidad no habilitada, festival que no está en curso, caja cerrada hoy, plato de otra unidad, plato dado de baja. Un `platoId` inexistente lanza `NoEncontradoException` → 404. No repitas esas validaciones en el controller.
+- **La fecha no se manda:** el pedido toma siempre la fecha de hoy y el festival de la unidad.
+- **Respuesta `PedidoRespuestaDTO`:** `id`, `fecha`, `unidadId`, `unidad` (nombre comercial), `festival` (nombre), `items` (`platoId`, `plato`, `cantidad`, `precioUnitario`, `subtotal`) y `total`. `Pedido.getTotal()` y `DetallePedido.getSubtotal()` ya existen. Usá `precioUnitario` del detalle, no el precio actual del plato: el precio puede cambiar después de la venta.
+
+### GET `/api/pedidos?unidadId&fechaDesde&fechaHasta&platoId`
+
+- Hace falta una query nueva en `PedidoRepository`. La que existe (`findByUnidadVentaIdWithDetalles`) solo filtra por unidad.
+- **Trampa del filtro por plato:** si hacés `JOIN FETCH p.detallesPedido d` y además ponés `WHERE d.plato.id = :platoId`, Hibernate carga **solo el detalle de ese plato** y el pedido aparece incompleto (con un total incorrecto). Filtrá con `EXISTS` y hacé el fetch aparte:
+  ```java
+  @Query("""
+      SELECT DISTINCT p FROM Pedido p
+      LEFT JOIN FETCH p.detallesPedido detalle
+      LEFT JOIN FETCH detalle.plato
+      WHERE (:unidadId IS NULL OR p.unidadVenta.id = :unidadId)
+        AND (:fechaDesde IS NULL OR p.fechaPedido >= :fechaDesde)
+        AND (:fechaHasta IS NULL OR p.fechaPedido <= :fechaHasta)
+        AND (:platoId IS NULL OR EXISTS (
+              SELECT 1 FROM DetallePedido d2 WHERE d2.pedido = p AND d2.plato.id = :platoId))
+      ORDER BY p.fechaPedido DESC, p.id DESC
+      """)
+  List<Pedido> filtrar(@Param("unidadId") Long unidadId, @Param("fechaDesde") LocalDate fechaDesde,
+                       @Param("fechaHasta") LocalDate fechaHasta, @Param("platoId") Long platoId);
+  ```
+  Los parámetros van como `Long` y no `long`, para que puedan ser `null`. Probá cada filtro solo y combinados.
+- Si `fechaDesde > fechaHasta` → `ReglaDeNegocioException` en el service (400).
+
+### Datos para la demo
+
+| Qué | Valor |
+|---|---|
+| Unidad para el POST | **"Food Truck La Primavera"** (`FTPRIMAV26`, id 3): festival en curso y responsable (Sofía) activa |
+| Sus platos | "Empanada de Carne" y "Hamburguesa Completa" (ids 7 y 8 si no cambió el orden de `data.sql`; verificalo con `SELECT id, nombre FROM plato WHERE unidad_venta_id = 3;`) |
+| Pedidos ya cargados | La unidad 3 tiene un pedido de hoy y uno de ayer. Las unidades 1 y 2 tienen pedidos de diciembre de 2024, útiles para mostrar el filtro por rango de fechas |
+| Para mostrar un 400 | POST a la unidad 1 (festival de 2024, no está en curso) o con el plato de otra unidad |
