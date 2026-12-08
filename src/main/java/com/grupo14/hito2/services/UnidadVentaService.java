@@ -175,4 +175,11 @@ public class UnidadVentaService {
             throw new ReglaDeNegocioException("Ya existe un food truck con la patente " + patente);
         }
     }
+
+    // La unidad que llega por id en la API REST (/api/unidades/{unidadId}/...): si no existe, la API responde 404
+    @Transactional(readOnly = true)
+    public UnidadVenta buscarPorId(long id) {
+        return unidadVentaRepository.findById(id)
+                .orElseThrow(() -> new NoEncontradoException("No existe la unidad de venta con id " + id));
+    }
 }
