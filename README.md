@@ -548,11 +548,13 @@ Archivo: [SecurityConfiguration.java](src/main/java/com/grupo14/hito2/configurat
 | `/admin/**` | `ADMIN` |
 | `/responsable/**` | `RESPONSABLE` |
 | `/empleado/**` | `EMPLEADO`, `RESPONSABLE` o `ADMIN` |
+| `/api/**`, `/swagger-ui/**`, `/v3/api-docs/**` | Todos (cadena de la API, ver sección 8) |
 | Cualquier otra | Usuario logueado |
 
 - Contraseñas con **BCrypt**.
 - **CSRF activo**: Thymeleaf agrega el token solo en los formularios con `th:action`.
 - Sin sesión → 302 a `/login`. Sin el rol → 403.
+- **Dos cadenas de seguridad**: la de la API REST (`@Order(1)`) atiende `/api/**` y Swagger sin sesión ni CSRF; la web (`@Order(2)`) atiende todo lo demás con login, sesión y CSRF.
 
 ---
 
@@ -602,3 +604,51 @@ Archivo: [SecurityConfiguration.java](src/main/java/com/grupo14/hito2/configurat
 
 - **Mail:** sin `MAIL_USERNAME` / `MAIL_PASSWORD` el envío falla con "Authentication failed"; el error queda en el log y el alta se hace igual.
 - Si un festival tuviera más de una `ConfiguracionCostos` para el mismo tipo (o más de una general), se usa la primera cargada (menor id).
+
+---
+
+## 8. ApiRest
+
+Con la app levantada:
+- **Swagger UI:** http://localhost:8080/swagger-ui.html
+- **Especificación OpenAPI (JSON):** http://localhost:8080/v3/api-docs
+
+### Base común
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Cadena de seguridad de la API | [SecurityConfiguration.java](src/main/java/com/grupo14/hito2/configuration/SecurityConfiguration.java) | `/api/**` y Swagger sin login, sin sesión y sin CSRF, para probar desde Swagger. En producción llevaría autenticación por token |
+| Configuración de OpenAPI | [OpenApiConfig.java](src/main/java/com/grupo14/hito2/configuration/OpenApiConfig.java) | Título de la API y un tag por recurso |
+| Manejo de errores | [ApiExceptionHandler.java](src/main/java/com/grupo14/hito2/configuration/ApiExceptionHandler.java) | Convierte las excepciones en JSON con el código HTTP correcto |
+| Formato de error | [ErrorApiDTO.java](src/main/java/com/grupo14/hito2/dtos/api/ErrorApiDTO.java) | Mismo JSON de error en todos los endpoints |
+| Unidad por id | [UnidadVentaService.java](src/main/java/com/grupo14/hito2/services/UnidadVentaService.java) (`buscarPorId`) | La unidad de `/api/unidades/{unidadId}/...`; si no existe, 404 |
+
+Todos los errores responden así:
+
+```json
+{
+  "status": 400,
+  "mensaje": "Hay datos inválidos en la solicitud",
+  "errores": { "precioVenta": "El precio de venta debe ser mayor a 0" },
+  "timestamp": "2026-12-08T16:57:58"
+}
+```
+
+| Excepción | HTTP |
+|---|---|
+| `NoEncontradoException` | 404 |
+| `ReglaDeNegocioException`, validación (`@Valid`), parámetro inválido o faltante, JSON mal formado | 400 |
+| Cualquier otra | 500 (el detalle queda en el log) |
+
+### Endpoints por integrante
+
+| Controlador | Método | Endpoint | Qué hace | Responsable | PR |
+|---|---|---|---|---|---|
+| `PedidoApiController` | POST | `/api/unidades/{unidadId}/pedidos` | Crea un pedido con una lista de ítems (`platoId` + `cantidad`) | a definir | — |
+| `PedidoApiController` | GET | `/api/pedidos?unidadId=&fechaDesde=&fechaHasta=&platoId=` | Pedidos por unidad, rango de fechas y plato vendido | a definir | — |
+| `PlatoApiController` | POST | `/api/unidades/{unidadId}/platos` | Crea un plato para la unidad (nombre, costo, precio) | a definir | — |
+| `PlatoApiController` | GET | `/api/platos?unidadId=&nombre=&precioMin=&precioMax=&eliminado=` | Platos por unidad, nombre aproximado, rango de precio y baja lógica | a definir | — |
+| `EmpleadoApiController` | POST | `/api/unidades/{unidadId}/empleados` | Da de alta un empleado en la unidad | a definir | — |
+| `EmpleadoApiController` | GET | `/api/empleados?unidadId=&tipoPersonal=&texto=&activo=` | Empleados por unidad, rol, texto (nombre/email) y estado | a definir | — |
+
+Guía para implementar un endpoint: [docs/API_REST_CONTEXTO.md](docs/API_REST_CONTEXTO.md)
