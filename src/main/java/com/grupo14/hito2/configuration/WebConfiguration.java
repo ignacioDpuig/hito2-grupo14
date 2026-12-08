@@ -15,11 +15,12 @@ public class WebConfiguration implements WebMvcConfigurer {
     private final CuentaActivaInterceptor cuentaActivaInterceptor;
     private final UnidadDelResponsableResolver unidadDelResponsableResolver;
 
-    @Override
+        @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(cuentaActivaInterceptor)
                 .excludePathPatterns("/cambiar-password", "/login", "/logout", "/", "/registro",
-                        "/error", "/css/**", "/js/**", "/imgs/**", "/vendor/**");
+                        "/error", "/css/**", "/js/**", "/imgs/**", "/vendor/**",
+                        "/api/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**");
     }
 
     @Override
