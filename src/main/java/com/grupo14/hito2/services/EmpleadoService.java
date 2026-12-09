@@ -1,10 +1,7 @@
 package com.grupo14.hito2.services;
 
 import com.grupo14.hito2.configuration.Roles;
-import com.grupo14.hito2.dtos.CrearEmpleadoDTO;
-import com.grupo14.hito2.dtos.EditarEmpleadoDTO;
-import com.grupo14.hito2.dtos.EmpleadoDeUnidad;
-import com.grupo14.hito2.dtos.FiltroEmpleadosDTO;
+import com.grupo14.hito2.dtos.*;
 import com.grupo14.hito2.entities.Empleado;
 import com.grupo14.hito2.entities.Personal;
 import com.grupo14.hito2.entities.UnidadVenta;
@@ -13,6 +10,7 @@ import com.grupo14.hito2.exceptions.NoEncontradoException;
 import com.grupo14.hito2.exceptions.ReglaDeNegocioException;
 import com.grupo14.hito2.mappers.PersonalMapper;
 import com.grupo14.hito2.repositories.EmpleadoRepository;
+import com.grupo14.hito2.repositories.FestivalRepository;
 import com.grupo14.hito2.repositories.PersonalRepository;
 import com.grupo14.hito2.repositories.UnidadVentaRepository;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +34,7 @@ public class EmpleadoService {
     private final EmpleadoRepository empleadoRepository;
     private final UnidadVentaRepository unidadVentaRepository;
     private final PersonalMapper personalMapper;
+    private final FestivalRepository festivalRepository;
 
     // El empleado siempre queda en la unidad del responsable que lo da de alta.
     // Los DNI registrados no se pueden volver a usar, incluso si el empleado fue dado de baja.
@@ -53,6 +52,14 @@ public class EmpleadoService {
         Empleado empleado = cuentaService.darDeAlta(nuevo, Roles.EMPLEADO);
         unidad.agregarAlStaff(empleado);
         return empleado;
+    }
+
+    @Transactional
+    public EmpleadoAltaRestDTO crearEmpleadoEnUnidad(long unidadId, CrearEmpleadoDTO dto) {
+        UnidadVenta unidad = unidadVentaRepository.findById(unidadId)
+                .orElseThrow(() -> new NoEncontradoException("Unidad no encontrada"));
+        Empleado empleado = crearEmpleado(dto, unidad);
+        return EmpleadoAltaRestDTO.de(empleado, unidad);
     }
 
     // Baja definitiva del acceso operativo: se conservan las asignaciones para el historial
@@ -73,6 +80,22 @@ public class EmpleadoService {
         Class<? extends Empleado> tipo = (filtro.getTipoPersonal() == null || filtro.getTipoPersonal().isBlank())
                 ? null : TipoPersonal.desde(filtro.getTipoPersonal()).getClase();
         return empleadoRepository.filtrar(unidad.getId(), texto, tipo);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EmpleadoRestDTO> obtenerEmpleadosParaApi(long festivalId, long unidadId, long dni) {
+        festivalRepository.findById(festivalId)
+                .orElseThrow(() -> new NoEncontradoException("Festival no encontrado"));
+
+        unidadVentaRepository.findById(unidadId)
+                .orElseThrow(() -> new NoEncontradoException("Unidad no encontrada"));
+
+        List<EmpleadoRestDTO> personal = empleadoRepository.filtrarParaApi(festivalId, unidadId, dni);
+        if (personal.isEmpty()) {
+            throw new NoEncontradoException("Personal no encontrado");
+        }
+
+        return personal;
     }
 
     @Transactional(readOnly = true)

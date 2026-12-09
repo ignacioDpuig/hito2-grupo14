@@ -73,6 +73,7 @@ public class SecurityConfiguration {
                 })
                 .build();
     }
+
     @Bean
     AuthenticationManager authenticationManager(AuthenticationConfiguration authenticationConfiguration) throws Exception {
         return authenticationConfiguration.getAuthenticationManager();
