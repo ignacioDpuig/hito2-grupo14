@@ -1,6 +1,7 @@
 package com.grupo14.hito2.services;
 
 import com.grupo14.hito2.dtos.CrearPlatoDTO;
+import com.grupo14.hito2.dtos.api.PlatoRespuestaDTO;
 import com.grupo14.hito2.entities.Plato;
 import com.grupo14.hito2.entities.UnidadVenta;
 import com.grupo14.hito2.exceptions.NoEncontradoException;
@@ -10,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /** Platos de una unidad. Dentro de una transacción los cambios a un plato se guardan solos (no hace falta save). */
@@ -18,6 +20,7 @@ import java.util.List;
 public class PlatoService {
 
     private final PlatoRepository platoRepository;
+    private final UnidadVentaService unidadVentaService;
 
     // Todos los platos (activos y dados de baja) para la vista de gestión
     @Transactional(readOnly = true)
@@ -39,6 +42,34 @@ public class PlatoService {
         String nombre = dto.getNombre().trim();
         validarNombreUnico(nombre, unidad, null);
         return platoRepository.save(Plato.nuevo(nombre, dto.getCostoProduccion(), dto.getPrecioVenta(), unidad));
+    }
+
+    // API REST: la unidad llega por id (404 si no existe) y se reutiliza el alta del Hito 2 con sus validaciones
+    @Transactional
+    public PlatoRespuestaDTO crearPlatoEnUnidad(long unidadId, CrearPlatoDTO dto) {
+        UnidadVenta unidad = unidadVentaService.buscarPorId(unidadId);
+        return PlatoRespuestaDTO.desde(crearPlato(dto, unidad));
+    }
+
+    // API REST: un plato por id (es el recurso al que apunta el header Location del alta)
+    @Transactional(readOnly = true)
+    public PlatoRespuestaDTO obtenerPlato(long id) {
+        return platoRepository.findById(id)
+                .map(PlatoRespuestaDTO::desde)
+                .orElseThrow(() -> new NoEncontradoException("No existe el plato con id " + id));
+    }
+
+    // API REST: búsqueda con filtros opcionales (null = no filtra por ese criterio)
+    @Transactional(readOnly = true)
+    public List<PlatoRespuestaDTO> buscarPlatos(Long unidadId, String nombre, BigDecimal precioMin,
+                                                BigDecimal precioMax, Boolean eliminado) {
+        if (precioMin != null && precioMax != null && precioMin.compareTo(precioMax) > 0) {
+            throw new ReglaDeNegocioException("El precio mínimo no puede ser mayor al precio máximo");
+        }
+        String patronNombre = (nombre == null || nombre.isBlank()) ? null : "%" + nombre.trim().toLowerCase() + "%";
+        return platoRepository.filtrar(unidadId, patronNombre, precioMin, precioMax, eliminado).stream()
+                .map(PlatoRespuestaDTO::desde)
+                .toList();
     }
 
     // Datos actuales del plato para precargar el formulario de edición
