@@ -46,6 +46,7 @@ public class SecurityConfiguration {
     SecurityFilterChain webFilterChain(HttpSecurity http) throws Exception {
         return http
                 .cors(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/**"))
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(
                             "/", "/registro", "/login", "/loginprocess",
@@ -56,6 +57,7 @@ public class SecurityConfiguration {
                     auth.requestMatchers("/empleado/**").hasAnyRole("EMPLEADO", "RESPONSABLE", "ADMIN");
                     auth.anyRequest().authenticated();
                 })
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/**"))
                 .formLogin(login -> {
                     login.loginPage("/login");
                     login.loginProcessingUrl("/loginprocess");
@@ -71,7 +73,6 @@ public class SecurityConfiguration {
                 })
                 .build();
     }
-
     @Bean
     AuthenticationManager authenticationManager(AuthenticationConfiguration authenticationConfiguration) throws Exception {
         return authenticationConfiguration.getAuthenticationManager();
