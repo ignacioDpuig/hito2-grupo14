@@ -4,6 +4,8 @@ import com.grupo14.hito2.dtos.CierreCajaDTO;
 import com.grupo14.hito2.dtos.CrearDetallePedidoDTO;
 import com.grupo14.hito2.dtos.CrearPedidoDTO;
 import com.grupo14.hito2.dtos.ResumenVentas;
+import com.grupo14.hito2.dtos.api.CrearPedidoApiDTO;
+import com.grupo14.hito2.dtos.api.PedidoRespuestaDTO;
 import com.grupo14.hito2.entities.*;
 import com.grupo14.hito2.exceptions.NoEncontradoException;
 import com.grupo14.hito2.repositories.CierreCajaRepository;
@@ -26,6 +28,26 @@ public class PedidoService {
     private final PlatoRepository platoRepository;
     private final DetallePedidoRepository detallePedidoRepository;
     private final CierreCajaRepository cierreCajaRepository;
+    private final UnidadVentaService unidadVentaService;
+
+    @Transactional
+    public PedidoRespuestaDTO crearDesdeApi(long unidadId, CrearPedidoApiDTO apiDto) {
+        UnidadVenta unidad = unidadVentaService.buscarPorId(unidadId);
+        CrearPedidoDTO dto = new CrearPedidoDTO(apiDto.items().stream()
+                .map(item -> new CrearDetallePedidoDTO(item.platoId(), item.cantidad()))
+                .toList());
+        return PedidoRespuestaDTO.desde(crearPedido(dto, unidad));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PedidoRespuestaDTO> filtrar(Long unidadId, LocalDate fechaDesde, LocalDate fechaHasta, Long platoId) {
+        if (fechaDesde != null && fechaHasta != null && fechaDesde.isAfter(fechaHasta)) {
+            throw new ReglaDeNegocioException("La fechaDesde no puede ser posterior a fechaHasta");
+        }
+        return pedidoRepository.filtrar(unidadId, fechaDesde, fechaHasta, platoId).stream()
+                .map(PedidoRespuestaDTO::desde)
+                .toList();
+    }
 
     @Transactional
     public Pedido crearPedido(CrearPedidoDTO dto, UnidadVenta unidad) {
