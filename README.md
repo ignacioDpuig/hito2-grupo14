@@ -2,9 +2,9 @@
 
 Aplicación web para gestionar festivales gastronómicos: unidades de venta (food trucks y puestos desarmables), su personal (cajeros y cocineros), pedidos, canon y liquidación de sueldos.
 
-**Stack:** Java 21 · Spring Boot 4.1 · Spring Security · Spring Data JPA (Hibernate) · MySQL · Thymeleaf · Lombok · PDFBox · Spring Mail · springdoc-openapi (Swagger).
+**Stack:** Java 21 · Spring Boot 4.1 · Spring Security · Spring Data JPA (Hibernate) · MySQL · Thymeleaf · Lombok · PDFBox · Spring Mail.
 
-**Índice:** [Grupo](#grupo) · [Diagrama de clases](#diagrama-de-clases) · [Casos de uso](#casos-de-uso) · [1. Cómo levantarlo](#1-cómo-levantarlo) · [2. Arquitectura](#2-arquitectura) · [3. Modelo de datos](#3-modelo-de-datos) · [4. Flujos](#4-flujos) · [5. Seguridad](#5-seguridad) · [6. Mapa de endpoints](#6-mapa-de-endpoints) · [7. Notas](#7-notas) · [8. ApiRest](#8-apirest)
+**Índice:** [Grupo](#grupo) · [Diagrama de clases](#diagrama-de-clases) · [Casos de uso](#casos-de-uso) · [1. Cómo levantarlo](#1-cómo-levantarlo) · [2. Arquitectura](#2-arquitectura) · [3. Modelo de datos](#3-modelo-de-datos) · [4. Flujos](#4-flujos) · [5. Seguridad](#5-seguridad) · [6. Mapa de endpoints](#6-mapa-de-endpoints) · [7. Notas](#7-notas)
 
 Los diagramas están en [Mermaid](https://mermaid.js.org/): GitHub los muestra como gráficos.
 
@@ -181,12 +181,12 @@ flowchart TD
 
 | Paquete | Qué contiene |
 |---|---|
-| `configuration` | Seguridad (`SecurityConfiguration`), interceptor de cuenta activa, `@UnidadDelResponsable` y su resolver, `ErrorHandler`, `VistaComunAdvice` y las constantes de `Roles`. Para la API REST: `ApiExceptionHandler` (errores en JSON) y `OpenApiConfig` (datos de Swagger). |
-| `controllers` | Un controller por área (`Home`, `Admin`, `Responsable`, `Empleado`, `Password`). No tienen lógica. En `controllers.api` están los controllers de la API REST (`PedidoApiController`, `PlatoApiController`, `EmpleadoRestController`), que responden JSON. |
+| `configuration` | Seguridad (`SecurityConfiguration`), interceptor de cuenta activa, `@UnidadDelResponsable` y su resolver, `ErrorHandler`, `VistaComunAdvice` y las constantes de `Roles`. |
+| `controllers` | Un controller por área (`Home`, `Admin`, `Responsable`, `Empleado`, `Password`). No tienen lógica. |
 | `services` | Orquestan los casos de uso. `CuentaService` maneja los usuarios (alta con credenciales, activación, email y DNI únicos) y `EmpleadoService` el staff de cada unidad, delegando en `CuentaService` la creación del usuario. `UsuarioDetailsService` es el que usa Spring Security para el login. |
 | `mappers` | `PersonalMapper`, `UnidadVentaMapper`, `LiquidacionMapper`. Pasan datos entre DTOs y entidades. |
 | `entities` | Entidades JPA con su comportamiento, y el value object `Liquidacion`. |
-| `dtos` | Datos de formularios (`Crear...DTO`) y reportes que no persisten (`LiquidacionDTO`, `RankingUnidadDTO`, `ReporteMayoresCanonDTO`, `PlatoDTO`). En `dtos.api`: entrada y respuesta de la API REST (`CrearPedidoApiDTO`, `PedidoRespuestaDTO`, `PlatoRespuestaDTO`…) y `ErrorApiDTO`. Las respuestas de empleados (`EmpleadoAltaRestDTO`, `EmpleadoRestDTO`) están en `dtos`. |
+| `dtos` | Datos de formularios (`Crear...DTO`) y reportes que no persisten (`LiquidacionDTO`, `RankingUnidadDTO`, `ReporteMayoresCanonDTO`, `PlatoDTO`). |
 | `repositories` | Interfaces `JpaRepository`. |
 | `events` | `CredencialesGeneradasEvent`: dispara el mail de credenciales después de guardar. |
 | `exceptions` | `ReglaDeNegocioException` (regla rota, el mensaje es para el usuario) y `NoEncontradoException` (responde 404). |
@@ -560,8 +560,6 @@ Archivo: [SecurityConfiguration.java](src/main/java/com/grupo14/hito2/configurat
 
 ## 6. Mapa de endpoints
 
-Endpoints de la aplicación web. Los de la API REST están en [8. ApiRest](#8-apirest).
-
 | Método | URL | Rol | Qué hace |
 |---|---|---|---|
 | GET | `/` | público | Festivales + login |
@@ -623,26 +621,7 @@ Con la app levantada:
 |---|---|---|
 | Cadena de seguridad de la API | [SecurityConfiguration.java](src/main/java/com/grupo14/hito2/configuration/SecurityConfiguration.java) | `/api/**` y Swagger sin login, sin sesión y sin CSRF, para probar desde Swagger. En producción llevaría autenticación por token |
 | Configuración de OpenAPI | [OpenApiConfig.java](src/main/java/com/grupo14/hito2/configuration/OpenApiConfig.java) | Título de la API y un tag por recurso |
-| Manejo de errores | [ApiExceptionHandler.java](src/main/java/com/grupo14/hito2/configuration/ApiExceptionHandler.java) | Convierte las excepciones en JSON con el código HTTP correcto |
-| Formato de error | [ErrorApiDTO.java](src/main/java/com/grupo14/hito2/dtos/api/ErrorApiDTO.java) | Formato de error de la API |
 | Unidad por id | [UnidadVentaService.java](src/main/java/com/grupo14/hito2/services/UnidadVentaService.java) (`buscarPorId`) | La unidad de `/api/unidades/{unidadId}/...`; si no existe, 404 |
-
-Todos los errores responden así:
-
-```json
-{
-  "status": 400,
-  "mensaje": "Hay datos inválidos en la solicitud",
-  "errores": { "precioVenta": "El precio de venta debe ser mayor a 0" },
-  "timestamp": "2026-12-08T16:57:58"
-}
-```
-
-| Excepción | HTTP |
-|---|---|
-| `NoEncontradoException` | 404 |
-| `ReglaDeNegocioException`, validación (`@Valid`), parámetro inválido o faltante, JSON mal formado | 400 |
-| Cualquier otra | 500 (el detalle queda en el log) |
 
 ### Endpoints por integrante
 
