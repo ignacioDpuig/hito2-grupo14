@@ -2,9 +2,9 @@
 
 Aplicación web para gestionar festivales gastronómicos: unidades de venta (food trucks y puestos desarmables), su personal (cajeros y cocineros), pedidos, canon y liquidación de sueldos.
 
-**Stack:** Java 21 · Spring Boot 4.1 · Spring Security · Spring Data JPA (Hibernate) · MySQL · Thymeleaf · Lombok · PDFBox · Spring Mail.
+**Stack:** Java 21 · Spring Boot 4.1 · Spring Security · Spring Data JPA (Hibernate) · MySQL · Thymeleaf · Lombok · PDFBox · Spring Mail · springdoc-openapi (Swagger).
 
-**Índice:** [Grupo](#grupo) · [Diagrama de clases](#diagrama-de-clases) · [Casos de uso](#casos-de-uso) · [1. Cómo levantarlo](#1-cómo-levantarlo) · [2. Arquitectura](#2-arquitectura) · [3. Modelo de datos](#3-modelo-de-datos) · [4. Flujos](#4-flujos) · [5. Seguridad](#5-seguridad) · [6. Mapa de endpoints](#6-mapa-de-endpoints) · [7. Notas](#7-notas)
+**Índice:** [Grupo](#grupo) · [Diagrama de clases](#diagrama-de-clases) · [Casos de uso](#casos-de-uso) · [1. Cómo levantarlo](#1-cómo-levantarlo) · [2. Arquitectura](#2-arquitectura) · [3. Modelo de datos](#3-modelo-de-datos) · [4. Flujos](#4-flujos) · [5. Seguridad](#5-seguridad) · [6. Mapa de endpoints](#6-mapa-de-endpoints) · [7. Notas](#7-notas) · [8. ApiRest](#8-apirest)
 
 Los diagramas están en [Mermaid](https://mermaid.js.org/): GitHub los muestra como gráficos.
 
@@ -181,12 +181,12 @@ flowchart TD
 
 | Paquete | Qué contiene |
 |---|---|
-| `configuration` | Seguridad (`SecurityConfiguration`), interceptor de cuenta activa, `@UnidadDelResponsable` y su resolver, `ErrorHandler`, `VistaComunAdvice` y las constantes de `Roles`. |
-| `controllers` | Un controller por área (`Home`, `Admin`, `Responsable`, `Empleado`, `Password`). No tienen lógica. |
+| `configuration` | Seguridad (`SecurityConfiguration`), interceptor de cuenta activa, `@UnidadDelResponsable` y su resolver, `ErrorHandler`, `VistaComunAdvice` y las constantes de `Roles`. Para la API REST: `ApiExceptionHandler` (errores en JSON) y `OpenApiConfig` (datos de Swagger). |
+| `controllers` | Un controller por área (`Home`, `Admin`, `Responsable`, `Empleado`, `Password`). No tienen lógica. En `controllers.api` están los controllers de la API REST (`PedidoApiController`, `PlatoApiController`, `EmpleadoRestController`), que responden JSON. |
 | `services` | Orquestan los casos de uso. `CuentaService` maneja los usuarios (alta con credenciales, activación, email y DNI únicos) y `EmpleadoService` el staff de cada unidad, delegando en `CuentaService` la creación del usuario. `UsuarioDetailsService` es el que usa Spring Security para el login. |
 | `mappers` | `PersonalMapper`, `UnidadVentaMapper`, `LiquidacionMapper`. Pasan datos entre DTOs y entidades. |
 | `entities` | Entidades JPA con su comportamiento, y el value object `Liquidacion`. |
-| `dtos` | Datos de formularios (`Crear...DTO`) y reportes que no persisten (`LiquidacionDTO`, `RankingUnidadDTO`, `ReporteMayoresCanonDTO`, `PlatoDTO`). |
+| `dtos` | Datos de formularios (`Crear...DTO`) y reportes que no persisten (`LiquidacionDTO`, `RankingUnidadDTO`, `ReporteMayoresCanonDTO`, `PlatoDTO`). En `dtos.api`: entrada y respuesta de la API REST (`CrearPedidoApiDTO`, `PedidoRespuestaDTO`, `PlatoRespuestaDTO`…) y `ErrorApiDTO`. Las respuestas de empleados (`EmpleadoAltaRestDTO`, `EmpleadoRestDTO`) están en `dtos`. |
 | `repositories` | Interfaces `JpaRepository`. |
 | `events` | `CredencialesGeneradasEvent`: dispara el mail de credenciales después de guardar. |
 | `exceptions` | `ReglaDeNegocioException` (regla rota, el mensaje es para el usuario) y `NoEncontradoException` (responde 404). |
@@ -560,6 +560,8 @@ Archivo: [SecurityConfiguration.java](src/main/java/com/grupo14/hito2/configurat
 
 ## 6. Mapa de endpoints
 
+Endpoints de la aplicación web. Los de la API REST están en [8. ApiRest](#8-apirest).
+
 | Método | URL | Rol | Qué hace |
 |---|---|---|---|
 | GET | `/` | público | Festivales + login |
@@ -609,6 +611,8 @@ Archivo: [SecurityConfiguration.java](src/main/java/com/grupo14/hito2/configurat
 
 ## 8. ApiRest
 
+En esta etapa (Hito 3) se agregó una **API REST** sobre el mismo sistema. Cada integrante expone un recurso con un alta (`POST`) y una consulta con filtros (`GET`), documentados con Swagger. La API no duplica lógica: los controllers reciben y validan el JSON y llaman a los mismos services del Hito 2, así que las reglas de negocio son las mismas que en la web. Nunca devuelve entidades JPA, sino DTOs de respuesta (`...RespuestaDTO`).
+
 Con la app levantada:
 - **Swagger UI:** http://localhost:8080/swagger-ui.html
 - **Especificación OpenAPI (JSON):** http://localhost:8080/v3/api-docs
@@ -620,7 +624,7 @@ Con la app levantada:
 | Cadena de seguridad de la API | [SecurityConfiguration.java](src/main/java/com/grupo14/hito2/configuration/SecurityConfiguration.java) | `/api/**` y Swagger sin login, sin sesión y sin CSRF, para probar desde Swagger. En producción llevaría autenticación por token |
 | Configuración de OpenAPI | [OpenApiConfig.java](src/main/java/com/grupo14/hito2/configuration/OpenApiConfig.java) | Título de la API y un tag por recurso |
 | Manejo de errores | [ApiExceptionHandler.java](src/main/java/com/grupo14/hito2/configuration/ApiExceptionHandler.java) | Convierte las excepciones en JSON con el código HTTP correcto |
-| Formato de error | [ErrorApiDTO.java](src/main/java/com/grupo14/hito2/dtos/api/ErrorApiDTO.java) | Mismo JSON de error en todos los endpoints |
+| Formato de error | [ErrorApiDTO.java](src/main/java/com/grupo14/hito2/dtos/api/ErrorApiDTO.java) | Formato de error de la API |
 | Unidad por id | [UnidadVentaService.java](src/main/java/com/grupo14/hito2/services/UnidadVentaService.java) (`buscarPorId`) | La unidad de `/api/unidades/{unidadId}/...`; si no existe, 404 |
 
 Todos los errores responden así:
@@ -644,11 +648,125 @@ Todos los errores responden así:
 
 | Controlador | Método | Endpoint | Qué hace | Responsable | PR |
 |---|---|---|---|---|---|
-| `PedidoApiController` | POST | `/api/unidades/{unidadId}/pedidos` | Crea un pedido con una lista de ítems (`platoId` + `cantidad`) | a definir | — |
-| `PedidoApiController` | GET | `/api/pedidos?unidadId=&fechaDesde=&fechaHasta=&platoId=` | Pedidos por unidad, rango de fechas y plato vendido | a definir | — |
-| `PlatoApiController` | POST | `/api/unidades/{unidadId}/platos` | Crea un plato para la unidad (nombre, costo, precio) | a definir | — |
-| `PlatoApiController` | GET | `/api/platos?unidadId=&nombre=&precioMin=&precioMax=&eliminado=` | Platos por unidad, nombre aproximado, rango de precio y baja lógica | a definir | — |
-| `EmpleadoApiController` | POST | `/api/unidades/{unidadId}/empleados` | Da de alta un empleado en la unidad | a definir | — |
-| `EmpleadoApiController` | GET | `/api/empleados?unidadId=&tipoPersonal=&texto=&activo=` | Empleados por unidad, rol, texto (nombre/email) y estado | a definir | — |
+| `PedidoApiController` | POST | `/api/unidades/{unidadId}/pedidos` | Crea un pedido con una lista de ítems (`platoId` + `cantidad`) | Joaquín Adra | [#21](https://github.com/ignacioDpuig/hito2-grupo14/pull/21) |
+| `PedidoApiController` | GET | `/api/pedidos?unidadId=&fechaDesde=&fechaHasta=&platoId=` | Pedidos por unidad, rango de fechas y plato vendido | Joaquín Adra | [#21](https://github.com/ignacioDpuig/hito2-grupo14/pull/21) |
+| `PlatoApiController` | POST | `/api/unidades/{unidadId}/platos` | Crea un plato para la unidad (nombre, costo, precio) | Ignacio Puig | [#22](https://github.com/ignacioDpuig/hito2-grupo14/pull/22) |
+| `PlatoApiController` | GET | `/api/platos?unidadId=&nombre=&precioMin=&precioMax=&eliminado=` | Platos por unidad, nombre aproximado, rango de precio y baja lógica | Ignacio Puig | [#22](https://github.com/ignacioDpuig/hito2-grupo14/pull/22) |
+| `PlatoApiController` | GET | `/api/platos/{id}` | Un plato por id: es la URL del header `Location` del alta | Ignacio Puig | [#22](https://github.com/ignacioDpuig/hito2-grupo14/pull/22) |
+| `EmpleadoRestController` | POST | `/api/v1/empleados?unidadId=` | Da de alta un empleado (cajero o cocinero) en la unidad | Leandro Kaul | [#24](https://github.com/ignacioDpuig/hito2-grupo14/pull/24) · [#27](https://github.com/ignacioDpuig/hito2-grupo14/pull/27) |
+| `EmpleadoRestController` | GET | `/api/v1/empleados?festivalId=&unidadId=&dni=` | Empleados de un festival, con filtros opcionales por unidad y DNI | Leandro Kaul | [#24](https://github.com/ignacioDpuig/hito2-grupo14/pull/24) · [#27](https://github.com/ignacioDpuig/hito2-grupo14/pull/27) · [#28](https://github.com/ignacioDpuig/hito2-grupo14/pull/28) |
 
 Guía para implementar un endpoint: [docs/API_REST_CONTEXTO.md](docs/API_REST_CONTEXTO.md)
+
+### Pedidos (Joaquín Adra)
+
+Archivos: [PedidoApiController.java](src/main/java/com/grupo14/hito2/controllers/api/PedidoApiController.java) · [PedidoService.java](src/main/java/com/grupo14/hito2/services/PedidoService.java) (`crearDesdeApi`, `filtrar`) · [PedidoRepository.java](src/main/java/com/grupo14/hito2/repositories/PedidoRepository.java) (`filtrar`)
+
+**Alta:** `POST /api/unidades/{unidadId}/pedidos`
+
+```json
+{ "items": [ { "platoId": 7, "cantidad": 2 } ] }
+```
+
+- Tiene su propio DTO de entrada (`CrearPedidoApiDTO` con una lista de `ItemPedidoApiDTO`): al menos un ítem, cada uno con plato y una cantidad mayor a 0. No usa el `CrearPedidoDTO` del Hito 2 porque ese ignora en silencio las filas vacías del formulario web.
+- El service lo convierte a `CrearPedidoDTO` y llama a `PedidoService.crearPedido`, la misma alta de la web. Por eso valida lo mismo: unidad habilitada, festival en curso, caja abierta, y que cada plato sea de la unidad y esté activo. La fecha del pedido es la de hoy.
+- Responde `201` con el pedido: id, fecha, unidad, festival, ítems (plato, cantidad, precio unitario y subtotal) y total. `400` si los datos son inválidos o se rompe una regla; `404` si no existe la unidad o un plato.
+
+**Consulta:** `GET /api/pedidos`
+
+| Filtro | Qué hace | Ejemplo |
+|---|---|---|
+| `unidadId` | Pedidos de esa unidad | `3` |
+| `fechaDesde` / `fechaHasta` | Rango de fechas, inclusive (`AAAA-MM-DD`) | `2026-12-07` |
+| `platoId` | Pedidos que incluyen ese plato | `7` |
+
+- Todos los filtros son opcionales y se combinan. Sin resultados responde `200` con `[]`; si `fechaDesde` es posterior a `fechaHasta`, `400`.
+- Ordena del pedido más nuevo al más viejo.
+- El filtro por plato usa `EXISTS` en la query: así cada pedido sale completo, con todos sus ítems y el total correcto, y no solo con el ítem del plato buscado.
+
+### Platos (Ignacio Puig)
+
+Archivos: [PlatoApiController.java](src/main/java/com/grupo14/hito2/controllers/api/PlatoApiController.java) · [PlatoRespuestaDTO.java](src/main/java/com/grupo14/hito2/dtos/api/PlatoRespuestaDTO.java) · [PlatoService.java](src/main/java/com/grupo14/hito2/services/PlatoService.java) (`crearPlatoEnUnidad`, `buscarPlatos`, `obtenerPlato`) · [PlatoRepository.java](src/main/java/com/grupo14/hito2/repositories/PlatoRepository.java) (`filtrar`)
+
+**Alta:** `POST /api/unidades/{unidadId}/platos`
+
+```json
+{ "nombre": "Choripán Especial", "costoProduccion": 2500, "precioVenta": 8000 }
+```
+
+- Reutiliza el `CrearPlatoDTO` y el `PlatoService.crearPlato` del Hito 2, así que valida lo mismo que el formulario web: nombre obligatorio, costo mayor o igual a 0, precio mayor a 0, precio no menor al costo y nombre que no se repita en la unidad.
+- Responde `201` con el plato creado y el header `Location: /api/platos/{id}`. `400` si el body es inválido (con el error de cada campo en `errores`) o si el nombre ya existe en la unidad; `404` si no existe la unidad.
+
+**Consulta:** `GET /api/platos`
+
+| Filtro | Qué hace | Ejemplo |
+|---|---|---|
+| `unidadId` | Platos de esa unidad | `3` |
+| `nombre` | Nombre que contiene el texto, sin distinguir mayúsculas | `empanada` |
+| `precioMin` / `precioMax` | Rango del precio de venta, inclusive | `2000` / `10000` |
+| `eliminado` | `true`: solo dados de baja · `false`: solo activos · vacío: todos | `false` |
+
+- Todos los filtros son opcionales y se combinan. Sin resultados responde `200` con `[]`; un precio negativo o un `precioMin` mayor que `precioMax` da `400`.
+- Ordena por unidad y por nombre. La query trae la unidad en el mismo `SELECT` (`JOIN FETCH`), sin una consulta extra por cada plato.
+
+**Detalle:** `GET /api/platos/{id}` devuelve un plato (`404` si no existe). Es la URL que devuelve el header `Location` del alta.
+
+Así responde un plato:
+
+```json
+{
+  "id": 7,
+  "nombre": "Empanada de Carne",
+  "costoProduccion": 800.00,
+  "precioVenta": 2500.00,
+  "eliminado": false,
+  "unidadId": 3,
+  "unidad": "Food Truck La Primavera"
+}
+```
+
+### Empleados (Leandro Kaul)
+
+Archivos: [EmpleadoRestController.java](src/main/java/com/grupo14/hito2/controllers/api/EmpleadoRestController.java) · [EmpleadoService.java](src/main/java/com/grupo14/hito2/services/EmpleadoService.java) (`crearEmpleadoEnUnidad`, `obtenerEmpleadosParaApi`) · [EmpleadoRepository.java](src/main/java/com/grupo14/hito2/repositories/EmpleadoRepository.java) (`filtrarParaApi`)
+
+**Alta:** `POST /api/v1/empleados?unidadId={unidadId}`
+
+```json
+{
+  "nombre": "Prueba",
+  "apellido": "Api",
+  "dni": 33555777,
+  "email": "prueba.api@example.com",
+  "tipoPersonal": "Cajero",
+  "turno": "Noche",
+  "fechaNacimiento": "1995-08-20",
+  "fechaIngreso": "2026-12-01"
+}
+```
+
+- Reutiliza el `CrearEmpleadoDTO` y el `EmpleadoService.crearEmpleado` del Hito 2, así que valida lo mismo que el formulario web (datos obligatorios, email válido y DNI que no esté registrado). Igual que en la web, crea la cuenta del empleado y le manda las credenciales por mail.
+- Responde `201` con el empleado, su unidad y su festival. `400` si los datos son inválidos o el DNI ya está registrado; `404` si no existe la unidad.
+
+**Consulta:** `GET /api/v1/empleados`
+
+| Parámetro | Qué es | Ejemplo |
+|---|---|---|
+| `festivalId` | Festival (obligatorio) | `1` |
+| `unidadId` | Unidad de venta (opcional) | `1` |
+| `dni` | DNI del empleado (opcional) | `87654321` |
+
+- Devuelve los empleados (cajeros y cocineros) del festival que cumplen los filtros, e indica si siguen activos en su unidad.
+- `404` si no existe el festival o la unidad, o si ningún empleado cumple los filtros.
+
+### Datos para probar en Swagger
+
+La base se recrea en cada arranque con `data.sql`: los ids son siempre los mismos y lo que se crea desde Swagger se pierde al reiniciar.
+
+| Qué | Valor |
+|---|---|
+| Unidad con el festival en curso | `3`: Food Truck La Primavera |
+| Plato de esa unidad | `7`: Empanada de Carne |
+| Plato dado de baja | `9`: Provoleta (unidad 2) |
+| Empleado para la búsqueda | Festival `1`, unidad `1`, DNI `87654321` (Carlos López) |
+| Pedido rechazado (`400`) | Un `POST` de pedido a la unidad `1`: su festival (2024) no está en curso |
+| Recurso inexistente (`404`) | Cualquier id que no exista, por ejemplo `999` |
