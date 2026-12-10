@@ -1,9 +1,11 @@
 package com.grupo14.hito2.controllers.api;
 
+import com.grupo14.hito2.configuration.OpenApiConfig;
 import com.grupo14.hito2.dtos.CrearEmpleadoDTO;
 import com.grupo14.hito2.dtos.EmpleadoAltaRestDTO;
 import com.grupo14.hito2.dtos.EmpleadoRestDTO;
 import com.grupo14.hito2.services.EmpleadoService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/empleados")
 @RequiredArgsConstructor
+@Tag(name = OpenApiConfig.TAG_EMPLEADOS)
 public class EmpleadoRestController {
 
     private final EmpleadoService empleadoService;
