@@ -667,6 +667,8 @@ Archivos: [PedidoApiController.java](src/main/java/com/grupo14/hito2/controllers
 
 Archivos: [PlatoApiController.java](src/main/java/com/grupo14/hito2/controllers/api/PlatoApiController.java) · [PlatoRespuestaDTO.java](src/main/java/com/grupo14/hito2/dtos/api/PlatoRespuestaDTO.java) · [PlatoService.java](src/main/java/com/grupo14/hito2/services/PlatoService.java) (`crearPlatoEnUnidad`, `buscarPlatos`, `obtenerPlato`) · [PlatoRepository.java](src/main/java/com/grupo14/hito2/repositories/PlatoRepository.java) (`filtrar`)
 
+Recorrido para la defensa en Swagger: [docs/DefensaApiPlatos.md](docs/DefensaApiPlatos.md)
+
 **Alta:** `POST /api/unidades/{unidadId}/platos`
 
 ```json
