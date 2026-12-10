@@ -83,18 +83,17 @@ public class EmpleadoService {
     }
 
     @Transactional(readOnly = true)
-    public List<EmpleadoRestDTO> obtenerEmpleadosParaApi(long festivalId, long unidadId, long dni) {
+    public List<EmpleadoRestDTO> obtenerEmpleadosParaApi(long festivalId, Long unidadId, Long dni) {
         festivalRepository.findById(festivalId)
                 .orElseThrow(() -> new NoEncontradoException("Festival no encontrado"));
 
-        unidadVentaRepository.findById(unidadId)
-                .orElseThrow(() -> new NoEncontradoException("Unidad no encontrada"));
-
-        List<EmpleadoRestDTO> personal = empleadoRepository.filtrarParaApi(festivalId, unidadId, dni);
-        if (personal.isEmpty()) {
-            throw new NoEncontradoException("Personal no encontrado");
+        if (unidadId != null) {
+            unidadVentaRepository.findById(unidadId)
+                    .orElseThrow(() -> new NoEncontradoException("Unidad no encontrada"));
         }
 
+        List<EmpleadoRestDTO> personal = empleadoRepository.filtrarParaApi(festivalId, unidadId, dni);
+        if (personal.isEmpty()) throw new NoEncontradoException("Personal no encontrado");
         return personal;
     }
 

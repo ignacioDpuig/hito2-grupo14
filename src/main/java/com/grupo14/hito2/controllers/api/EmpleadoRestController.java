@@ -115,9 +115,9 @@ public class EmpleadoRestController {
             @Parameter(description = "ID del festival", example = "1")
             @RequestParam long festivalId,
             @Parameter(description = "ID de la unidad de venta", example = "1")
-            @RequestParam long unidadId,
+            @RequestParam(required = false) Long unidadId,
             @Parameter(description = "DNI del empleado", example = "87654321")
-            @RequestParam long dni
+            @RequestParam(required = false) Long dni
     ) {
         return empleadoService.obtenerEmpleadosParaApi(festivalId, unidadId, dni);
     }
