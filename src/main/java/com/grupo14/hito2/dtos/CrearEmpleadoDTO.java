@@ -16,7 +16,6 @@ import lombok.Setter;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 
-// especialidad, categoria y turno dependen del tipo de personal: los valida cada subclase de Empleado
 @IngresoMayorDeEdad
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor
 public class CrearEmpleadoDTO implements FechasDeIngreso {
